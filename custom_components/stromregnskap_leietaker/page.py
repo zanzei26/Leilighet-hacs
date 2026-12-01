@@ -10,7 +10,14 @@ from datetime import date, datetime, timedelta
 from html import escape
 from typing import Any
 
-from .calc import STATUS_BETALT, STATUS_VENTER, avrund, har_lader, utestaaende
+from .calc import (
+    STATUS_BETALT,
+    STATUS_VENTER,
+    avrund,
+    har_lader,
+    leilighet_belop,
+    utestaaende,
+)
 from .filnavn import REGNSKAPSNAVN, fakturanavn
 
 MAANEDER = (
@@ -42,6 +49,20 @@ def maaned_tekst(periode_id: str) -> str:
     """«2026-10» → «oktober 2026»."""
     aar, mnd = periode_id.split("-")
     return f"{MAANEDER[int(mnd) - 1]} {aar}"
+
+
+def sammendrag(p: dict[str, Any]) -> str:
+    """Regnestykket for et oppgjør på én linje: kWh × snittpris = beløp (+ lader)."""
+    tekst = (
+        f"{fmt_kwh(p['leilighet_kwh'])} kWh × {fmt_tall(p['snitt'], 4)} "
+        f"= {fmt_tall(leilighet_belop(p), 2)} kr"
+    )
+    if p.get("lader_kwh") is not None:
+        tekst += (
+            f" + lader {fmt_kwh(p['lader_kwh'])} kWh = {fmt_tall(p['lader_belop'], 2)} kr "
+            f"(totalt {fmt_tall(p['belop'], 2)} kr)"
+        )
+    return tekst
 
 
 def periode_tekst(p: dict[str, Any]) -> str:

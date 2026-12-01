@@ -17,7 +17,6 @@ from .calc import (
     forrige_maaned_id,
     forrige_periode,
     forrige_periode_id,
-    leilighet_belop,
     periode_start_slutt,
     sjekk_rimelighet,
     velg_leilighet_kwh,
@@ -25,27 +24,14 @@ from .calc import (
 from .const import CONF_ENT_REGNSKAP, CONF_FORFALLSDAG
 from .kilder import fullstendig, sperre, til_float
 from .maaler import LADER
-from .page import fmt_kwh, fmt_tall
-from .varsler import ISSUE_MANGLER, ISSUE_VENTER
+from .page import sammendrag
+from .varsler import ISSUE_MANGLER, ISSUE_VENTER, REPARASJONER_STI
 
 PERIODE_RE = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
 
 
 class ManglerData(ServiceValidationError):
     """Dataene som trengs for å lage oppgjøret er ikke tilgjengelige."""
-
-
-def sammendrag(p: dict[str, Any]) -> str:
-    tekst = (
-        f"{fmt_kwh(p['leilighet_kwh'])} kWh × {fmt_tall(p['snitt'], 4)} "
-        f"= {fmt_tall(leilighet_belop(p), 2)} kr"
-    )
-    if p.get("lader_kwh") is not None:
-        tekst += (
-            f" + lader {fmt_kwh(p['lader_kwh'])} kWh = {fmt_tall(p['lader_belop'], 2)} kr "
-            f"(totalt {fmt_tall(p['belop'], 2)} kr)"
-        )
-    return tekst
 
 
 class GenereringMixin:
@@ -214,6 +200,7 @@ class GenereringMixin:
                 f"{ISSUE_VENTER}:{periode_id}",
                 "Strømoppgjør venter på godkjenning",
                 f"Oppgjør {periode_id}: {sammendrag(p)}. Ikke sendt fordi: {p['notat']}",
+                lenke=REPARASJONER_STI,
             )
             return p
 

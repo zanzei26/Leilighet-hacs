@@ -284,16 +284,17 @@
   "issues": {
     "venter_godkjenning": {
       "title": "Oppgjør for {maned} venter på godkjenning",
-      "description": "Oppgjøret ble ikke sendt fordi: {detaljer}. Kontroller tallene, og godkjenn for å sende det til leietaker.",
+      "description": "{maned}: {regnestykke}, forfall {forfall}. Ikke sendt fordi: {detaljer}\n\nKontroller tallene, og godkjenn for å sende det til leietaker.",
       "fix_flow": {
         "step": {
           "confirm": {
             "title": "Godkjenn og send oppgjør",
-            "description": "Godkjenne oppgjøret for {periode} og sende det til leietaker?"
+            "description": "Godkjenne strømoppgjøret for {maned} og sende det til leietaker?\n\n{regnestykke}, forfall {forfall}.\n\nStoppet fordi: {detaljer}"
           }
         },
         "abort": {
-          "handling_feilet": "Kunne ikke fullføre: {feil}"
+          "handling_feilet": "Kunne ikke fullføre: {feil}",
+          "allerede_sendt": "Oppgjøret for {periode} er allerede sendt. Ingenting ble sendt på nytt."
         }
       }
     },

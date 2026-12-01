@@ -284,16 +284,17 @@
   "issues": {
     "venter_godkjenning": {
       "title": "Settlement for {maned} awaits approval",
-      "description": "The settlement was not sent because: {detaljer}. Check the figures and approve to send it to the tenant.",
+      "description": "{maned}: {regnestykke}, due {forfall}. Not sent because: {detaljer}\n\nCheck the figures and approve to send it to the tenant.",
       "fix_flow": {
         "step": {
           "confirm": {
             "title": "Approve and send settlement",
-            "description": "Approve the settlement for {periode} and send it to the tenant?"
+            "description": "Approve the settlement for {maned} and send it to the tenant?\n\n{regnestykke}, due {forfall}.\n\nStopped because: {detaljer}"
           }
         },
         "abort": {
-          "handling_feilet": "Could not complete: {feil}"
+          "handling_feilet": "Could not complete: {feil}",
+          "allerede_sendt": "The settlement for {periode} has already been sent. Nothing was sent again."
         }
       }
     },
