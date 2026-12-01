@@ -114,12 +114,23 @@ def test_issues_har_tittel_beskrivelse_og_fiksflyt(spraak):
     i = _les(spraak)["issues"]
     for art in ("venter_godkjenning", "mangler_data", "epost_feilet"):
         assert i[art]["title"]
-    assert "{periode}" in i["venter_godkjenning"]["fix_flow"]["step"]["confirm"]["description"]
+    assert "{maned}" in i["venter_godkjenning"]["fix_flow"]["step"]["confirm"]["description"]
     assert "{maned}" in i["venter_godkjenning"]["title"]
     assert "{entitet}" in i["mangler_data"]["description"]
     assert "{detaljer}" in i["venter_godkjenning"]["description"]
     for art in ("venter_godkjenning", "epost_feilet"):
         assert "{feil}" in i[art]["fix_flow"]["abort"]["handling_feilet"]
+
+
+@pytest.mark.parametrize("spraak", SPRAAK)
+def test_godkjenning_viser_regnestykke_forfall_og_aarsak_i_sak_og_vindu(spraak):
+    v = _les(spraak)["issues"]["venter_godkjenning"]
+    vindu = v["fix_flow"]["step"]["confirm"]["description"]
+    for tekst in (v["description"], vindu):
+        for plassholder in ("{regnestykke}", "{forfall}", "{detaljer}"):
+            assert plassholder in tekst
+    assert "{maned}" in vindu  # månedsnavnet («november 2026»), ikke bare «2026-11»
+    assert v["fix_flow"]["abort"]["allerede_sendt"]
 
 
 @pytest.mark.parametrize("spraak", SPRAAK)

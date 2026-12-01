@@ -47,11 +47,23 @@ Koordinatoren kjører hver time. Fra kjøredagen kl. 08:00 til og med siste sjek
    **Sperre.** Kan regnskapssensoren ikke regne en måned riktig (for eksempel over 5 000 kWh, der Norgespris-modellen ikke gjelder), setter den feltet `sperre` på månedsraden med en forklaring. Da lages ikke oppgjøret, **heller ikke fra et øyeblikksbilde** (et bilde fra før grensen ble passert ser plausibelt ut, men er delvis og feil), og `tving` hjelper ikke. Utleier får «mangler data»-varselet med forklaringen. Mens inneværende måned er sperret, slettes månedens øyeblikksbilde, og det tidlige varselet om datagrunnlaget forklarer sperren. Legg fakturaens tall inn i regnskapssensoren (manuell overstyring), så lages oppgjøret ved neste timekjøring. En rad med `nettokraft_kilde: faktura` og komplette tall regnes som overstyrt og er ikke sperret, selv om forklaringen i `sperre` står igjen.
 2. **Leilighetens kWh er målerstanden ved månedsskiftet minus målerstanden ved forrige månedsskifte**, slik man regnet før. Regnskapssensorens `leilighet_kwh` og utility_meterens `last_period` brukes som kontroll. Avviker noen av dem mer enn 0,5 kWh, eller mangler en av målerstandene, sendes ikke oppgjøret. Utleier får alle tallene og må godkjenne.
 3. **Avrunding:** kWh og målerstander vises og regnes med én desimal (halvt opp). Beløp regnes fra det avrundede forbruket × snittprisen og avrundes til hele øre (halvt øre opp). Snittprisen beholder fire desimaler (kr/kWh), slik at regnestykket på fakturagrunnlaget går opp.
-4. **Rimelighetskontroll** (snittpris innenfor grensene, 0 < leilighet ≤ hus, endring mot forrige periode innenfor grensen). Ved brudd får perioden status `venter_godkjenning`, utleier får varsel med tallene og hvilken regel som slo ut, og en Repairs-melding med «Godkjenn». Ingenting sendes, og perioden vises ikke på siden.
+4. **Rimelighetskontroll** (snittpris innenfor grensene, 0 < leilighet ≤ hus, endring mot forrige periode innenfor grensen). Ved brudd får perioden status `venter_godkjenning`, utleier får varsel med tallene og hvilken regel som slo ut, og en Repairs-melding med «Godkjenn». Se «Godkjenne et oppgjør» under. Ingenting sendes før du har bekreftet, og perioden vises ikke på siden.
 5. Ellers lagres perioden, siden oppdateres, og e-post sendes (kopi til utleier). Utleier får et kort push-varsel.
 6. Feiler e-posten, beholdes perioden og det prøves igjen hver time i 48 timer. Utleier varsles én gang, og deretter kommer en Repairs-melding med «Send på nytt».
 
 `ikke_betalt` blir automatisk `betalt` fra og med forfallsdagen. `unntak_ikke_betalt` forblir ubetalt til noen setter `betalt` (tillitsbasert, utleier sjekker nettbanken selv).
+
+## Godkjenne et oppgjør
+
+Et oppgjør som stopper (rimelighetskontroll, avvik mellom kilder, manglende målerstand eller tall fra et øyeblikksbilde) sendes aldri av seg selv. Slik godkjenner du det:
+
+1. **Varselet.** Du får et mobilvarsel, «Strømoppgjør venter på godkjenning», med regnestykket og hvorfor oppgjøret stoppet. Trykk på varselet, så åpnes Reparasjoner (`/config/repairs`) direkte. Det samme gjelder varslene om at e-post feilet og at et oppgjør ikke er laget. Godtar varslingstjenesten ikke lenken, kommer varselet likevel, uten lenke.
+2. **Reparasjoner.** Saken «Oppgjør for … venter på godkjenning» viser det samme: måned, kWh × snittpris = beløp (med lader og totalt når laderen er på), forfallsdato og årsaken. Lages oppgjøret på nytt med nye tall mens det venter, følger saken med.
+3. **Send.** Åpne saken og trykk **Send** i bekreftelsesvinduet. Vinduet viser det som faktisk sendes, lest fra lagringen i det øyeblikket det åpnes. Først når du bekrefter, går oppgjøret til leietaker og siden oppdateres.
+
+Venter oppgjøret ikke lenger (godkjent et annet sted, slettet, eller laget på nytt uten stopp), avbrytes vinduet med en forklaring, og ingenting sendes to ganger.
+
+Det finnes ingen egen knapp-entitet for godkjenning: en knapp på enhetssiden ville sendt med én gang, mens Reparasjoner spør først. Handlingen `godkjenn_oppgjor` finnes for skript og automasjoner, og sender uten bekreftelsesvindu.
 
 ## Elbil-lader (valgfritt)
 

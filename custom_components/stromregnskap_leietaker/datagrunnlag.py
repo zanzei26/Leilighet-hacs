@@ -14,7 +14,7 @@ from .calc import periode_start_slutt
 from .const import CONF_ENT_IMPORT, CONF_ENT_LADER, CONF_ENT_REGNSKAP
 from .kilder import fullstendig, sperre
 from .maaler import LADER, LIVE_VINDU
-from .varsler import ISSUE_DATAGRUNNLAG, ISSUE_ETTERSLEP
+from .varsler import ISSUE_DATAGRUNNLAG, ISSUE_ETTERSLEP, REPARASJONER_STI
 
 VARSEL_FRA_DAG = 25
 BILDE_MAKS_ALDER = timedelta(hours=48)
@@ -114,4 +114,5 @@ class DatagrunnlagMixin:
             "Strømoppgjør er ikke laget",
             f"Oppgjøret for {periode_id} er ikke laget, og den automatiske kjøringen er over. "
             "Bruk reparasjonen i Home Assistant eller handlingen «Generer oppgjør».",
+            lenke=REPARASJONER_STI,
         )

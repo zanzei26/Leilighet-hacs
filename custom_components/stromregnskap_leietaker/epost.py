@@ -23,7 +23,6 @@ from .const import (
     EPOST_MAKS_TIMER,
 )
 from .filnavn import REGNSKAPSNAVN, fakturanavn
-from .generering import sammendrag
 from .mail import (
     SmtpFeil,
     bygg_epost,
@@ -32,7 +31,8 @@ from .mail import (
     bygg_lenkepost,
     send_epost,
 )
-from .varsler import ISSUE_EPOST
+from .page import sammendrag
+from .varsler import ISSUE_EPOST, REPARASJONER_STI
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -212,6 +212,7 @@ class EpostMixin:
                 "Strømoppgjør: e-post feilet",
                 f"E-post for oppgjør {p['id']} feilet ({err.kind}). "
                 f"Prøver igjen hver time i inntil {EPOST_MAKS_TIMER} timer.",
+                lenke=REPARASJONER_STI,
             )
             return err
 
