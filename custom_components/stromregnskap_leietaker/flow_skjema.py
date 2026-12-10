@@ -29,6 +29,7 @@ from .const import (
     CONF_ENT_IMPORT,
     CONF_ENT_KOSTNADSPROGNOSE,
     CONF_ENT_LADER,
+    CONF_ENT_LADER_EFFEKT,
     CONF_ENT_PROGNOSE,
     CONF_ENT_REGNSKAP,
     CONF_ENT_UTILITY,
@@ -116,6 +117,11 @@ def schema_leietaker(d: dict[str, Any], *, bare_leietaker: bool = False) -> vol.
     return vol.Schema(felt)
 
 
+# Valgfrie felt i kildesteget. Et tomt felt kommer ikke med i skjemaet: det betyr «av»,
+# ikke «behold».
+TOMME_VALGFRIE_KILDER = {CONF_ENT_KOSTNADSPROGNOSE: "", CONF_ENT_LADER_EFFEKT: ""}
+
+
 def schema_kilder(d: dict[str, Any]) -> vol.Schema:
     # Valgfri. Ikke satt tidligere gir standardsensoren som forslag. Et tomt felt (tømt av
     # utleier) lagres som «» og betyr at prognosen ikke brukes.
@@ -129,6 +135,13 @@ def schema_kilder(d: dict[str, Any]) -> vol.Schema:
         vol.Optional(CONF_ENT_LADER, description={"suggested_value": d[CONF_ENT_LADER]})
         if d.get(CONF_ENT_LADER)
         else vol.Optional(CONF_ENT_LADER)
+    )
+    lader_effekt_nokkel = (
+        vol.Optional(
+            CONF_ENT_LADER_EFFEKT, description={"suggested_value": d[CONF_ENT_LADER_EFFEKT]}
+        )
+        if d.get(CONF_ENT_LADER_EFFEKT)
+        else vol.Optional(CONF_ENT_LADER_EFFEKT)
     )
     return vol.Schema(
         {
@@ -159,6 +172,7 @@ def schema_kilder(d: dict[str, Any]) -> vol.Schema:
                 CONF_LADER_AKTIV, default=d.get(CONF_LADER_AKTIV, False)
             ): BooleanSelector(),
             lader_nokkel: _sensor(),
+            lader_effekt_nokkel: _sensor(),
         }
     )
 

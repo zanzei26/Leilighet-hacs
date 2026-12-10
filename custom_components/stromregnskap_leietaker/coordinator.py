@@ -60,6 +60,7 @@ from .kilder import Kilder, bygg_data
 from .live import LiveMixin
 from .maaler import LADER, MaalerMixin
 from .page import render_side
+from .sidedata import SidedataMixin
 from .snapshot import SnapshotMixin
 from .storage import Lager
 from .url import bygg_pdf_url, bygg_side_url
@@ -77,6 +78,7 @@ class StromregnskapCoordinator(
     SnapshotMixin,
     DatagrunnlagMixin,
     LiveMixin,
+    SidedataMixin,
     DataUpdateCoordinator[dict[str, Any]],
 ):
     """Oppdateres hver time. Lager oppgjør i kjørevinduet og holder siden à jour."""
@@ -348,6 +350,8 @@ class StromregnskapCoordinator(
             "estimat": estimat,
             "oppdatert": naa,
             "pdf_base": f"/stromregnskap/{self.cfg[CONF_SLUG]}",
+            "bruk_na": self._bruk_na(),
+            "grafer": self._graf_ctx(naa),
         }
 
     def bygg_side_html(self, naa: datetime) -> str:
@@ -358,6 +362,7 @@ class StromregnskapCoordinator(
         """Skriver siden til www/ (reserve for /local, og siste kjente tilstand)."""
         if not self.cfg.get(CONF_PUBLISER_SIDE):
             return
+        await self.async_oppdater_grafer(naa)
         data = data or self._bygg_data(naa)
         html = render_side(self._side_ctx(naa, data))
         await self.hass.async_add_executor_job(skriv_atomisk, self.side_sti, html)

@@ -14,7 +14,6 @@ from homeassistant.helpers.selector import (
 )
 
 from .const import (
-    CONF_ENT_KOSTNADSPROGNOSE,
     CONF_IMPORTER_HISTORIKK,
     CONF_SEND_TEST,
     CONF_SLUG,
@@ -30,6 +29,7 @@ from .const import (
 )
 from .flow_skjema import (
     INGEN_LENKE,
+    TOMME_VALGFRIE_KILDER,
     historikk_tekst,
     normaliser,
     schema_epost,
@@ -104,7 +104,7 @@ class StromregnskapConfigFlow(ConfigFlow, domain=DOMAIN):
             feil = valider_kilder(self.hass, user_input)
             if not feil:
                 # et tomt valgfritt felt kommer ikke med i skjemaet: det betyr «av», ikke «standard»
-                self._data |= {CONF_ENT_KOSTNADSPROGNOSE: ""} | normaliser(user_input)
+                self._data |= TOMME_VALGFRIE_KILDER | normaliser(user_input)
                 return await self.async_step_epost()
         return self.async_show_form(
             step_id="kilder", data_schema=schema_kilder(user_input or self._data), errors=feil
@@ -224,7 +224,7 @@ class StromregnskapOptionsFlow(OptionsFlow):
             feil = valider_kilder(self.hass, user_input)
             if not feil:
                 # et tomt valgfritt felt kommer ikke med i skjemaet: det betyr «av», ikke «behold»
-                return self._lagre({CONF_ENT_KOSTNADSPROGNOSE: ""} | normaliser(user_input))
+                return self._lagre(TOMME_VALGFRIE_KILDER | normaliser(user_input))
         return self.async_show_form(
             step_id="kilder",
             data_schema=schema_kilder(user_input or dict(self.config_entry.data)),

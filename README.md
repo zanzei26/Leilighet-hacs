@@ -31,7 +31,7 @@ Custom integration for Home Assistant som regner ut leietakers månedlige strøm
 ## Oppsett (UI)
 
 1. **Leietaker og utleier:** navn, e-post, adresse, innflyttingsdato, utleiers navn og e-post, kontonummer, forfallsdag (standard 15).
-2. **Datakilder:** de fem sensorene og varslingstjenesten. Her kan du også slå på **elbil-laderen** (valgfritt, av som standard) og velge laderens teller. Se «Elbil-lader (valgfritt)».
+2. **Datakilder:** de fem sensorene og varslingstjenesten. Her kan du også slå på **elbil-laderen** (valgfritt, av som standard), velge laderens teller og, hvis du vil ha den med i «Brukes nå», laderens effektsensor. Se «Elbil-lader (valgfritt)».
 3. **E-post (SMTP):** server (standard `smtp.gmail.com`), port (587), brukernavn, app-passord. Innloggingen testes før du kommer videre, og du kan la den sende en test-e-post til utleier. Kopi av hver e-post til utleier er på som standard, og det samme gjelder e-postkopien med PDF og sikkerhetskopi etter hvert oppgjør.
 4. **Leietakerside:** på/av, og et valgfritt telefonnummer til utleier. Er nummeret fylt ut, står det en kontaktlinje nederst på siden («Spørsmål: <utleiers navn>, <telefon>») med en lenke leietaker kan trykke på for å ringe. Tomt felt gir ingen kontaktlinje. Nummeret lagres bare i oppsettet ditt i Home Assistant. Lenken vises i skjemaet.
 5. **Rimelighetskontroll og kjøretid:** snittpris min 0,50 / maks 3,00 kr/kWh, maks ±60 % endring i kWh mot forrige periode, kjøring den 3. kl. 08:00 og sjekk til og med den 6.
@@ -75,6 +75,7 @@ Har leietaker en egen elbil-lader som **ikke** går gjennom leilighetens måler,
 - **Kontroller.** Teller som mangler eller går bakover (for eksempel ved lader-bytte), eller leilighet pluss lader over husets forbruk, gir `venter_godkjenning` med forklaring. Beløpet er da regnet uten lader, så du ser det før du godkjenner. Rett tellerne og lag perioden på nytt (slett, så generer). Endringsgrensen mot forrige måned gjelder bare leiligheten, siden lading kommer i rykk.
 - **Live.** `forbruk_hittil` og `kostnad_hittil` er leilighet pluss lader. Delene ligger som attributter (`leilighet_kwh_hittil`, `lader_kwh_hittil`, `lader_kostnad_hittil`), og siden viser «Herav elbil-lader». Månedsestimatet bygger på leilighet pluss lader når det regnes fra takten. Regnes det fra forrige periode, er det bare leilighetens kWh.
 - **Ikke med tilbakevirkende kraft.** Perioder som er laget før laderen ble slått på, endres ikke.
+- **Laderens effekt nå (valgfritt).** Velg en sensor som viser laderens effekt akkurat nå (W eller kW, for eksempel «Effekt» fra Easee) under Datakilder. Den brukes bare til «Brukes nå» på leietakersiden, aldri i regnestykket, og tas bare med når laderen er slått på. Teller-sensoren i kWh duger ikke til dette, og en sensor med feil enhet gir ingen måling i stedet for et tall som kan være feil.
 
 ## Datasikkerhet
 
@@ -108,6 +109,16 @@ PDF-ene lages av en egen liten skriver uten eksterne biblioteker, så det er ing
 Integrasjonen skriver én selvstendig HTML-fil (ingen JavaScript, ingen eksterne ressurser, `noindex`, lys/mørk modus) til `/config/www/<hemmelig-slug>/index.html` hver time og ved alle endringer. Lenken er `https://<nabu-casa-id>.ui.nabu.casa/local/<slug>/index.html` (Nabu Casa først, ellers ekstern/intern URL).
 
 **Live-tall.** «Forbruk hittil» regnes på samme måte som oppgjøret: målerstand nå minus målerstand ved månedsskiftet (begge med én desimal). Sensorene `forbruk_hittil` og `kostnad_hittil` oppdateres derfor med en gang minusmåleren endrer seg, uten å vente på den timelige kjøringen. Raske endringer slås sammen til høyst én oppdatering per 15 sekunder, og den timelige kjøringen går som før. Attributtet `kilde_hittil` viser om tallet kommer fra måleren (`maaler`) eller fra reserven (`utility_meter`, når målerstanden ved månedsskiftet mangler). Leietakersiden bygges på nytt for hver innlasting og laster seg selv på nytt hvert minutt. Er regnskapssensoren utilgjengelig, vises forbruket fra måleren uten kostnad. Prisen gjettes aldri.
+
+**Brukes nå og grafer.** Siden har en seksjon «Brukes nå» under «Betaling» og tre grafer, tegnet som innebygde SVG-figurer uten JavaScript (samme krav som resten av siden, med lys og mørk modus og tekst under hver graf):
+
+- **Brukes nå:** effekten fra sensoren «Effekt» (`ent_effekt`, W eller kW, enheten leses fra sensoren) pluss laderens effektsensor når laderen er på, med klokkeslettet for målingen. Tallet leses fra sensorene hver gang siden lastes. Under 1 kW vises watt, ellers kilowatt. Mangler en måling, vises «Ingen måling akkurat nå». En sensor med ukjent enhet gir ingen måling, og tallet gjettes aldri.
+- **Effekt siste 24 timer:** gjennomsnitt per hele time (kW) fra timesstatistikken for `ent_effekt`. Timen som pågår er ikke med.
+- **Forbruk per dag:** forskjellen i målerstand (`ent_import`) mellom hver midnatt, over hele måneden. Dagens stolpe er «så langt i dag». Den første dagen regnes fra den lagrede målerstanden ved månedsskiftet, den samme som «Hittil» bruker.
+- **Samlet forbruk:** målerstand minus målerstanden ved månedsskiftet, ved slutten av hver dag og nå. Aksen dekker hele måneden, men kurven er ikke en prognose og slutter der dagen er.
+- Grafene viser bare leilighetens måler. Laderen er ikke med i dem, men er med i «Brukes nå».
+- Hull tegnes som hull. Manglende timer eller dager blir ikke interpolert, og teksten under grafen sier hvor mange som mangler. Uten data, eller uten recorder, står det en forklaring i stedet for grafen.
+- Statistikken hentes høyst hver femte minutt (tidsgrense 5 sekunder) og ligger i en buffer. Feiler den, beholdes forrige buffer i opptil tre timer, og resten av siden påvirkes ikke. Filen i `www` bruker samme tegning.
 
 Siden leveres av en egen rute på nøyaktig denne URL-en, og ikke av Home Assistants vanlige `/local`. Årsaken er at `/local` bare finnes hvis `www`-mappen fantes ved oppstart, og at den leverer filer med `Cache-Control: public, max-age=2678400` (31 dager), slik at leietakers nettleser kunne vist gamle tall i en måned. Ruten svarer uten innlogging med `Cache-Control: no-store`.
 
