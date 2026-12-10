@@ -3,6 +3,7 @@
 from unittest.mock import patch
 
 import pytest
+import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.data_entry_flow import FlowResultType
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_mock_service
@@ -285,6 +286,33 @@ async def test_valgflyt_kilder_lagrer_kostnadsprognosen_og_tomt_felt_skrur_den_a
     r = await flyt.async_configure(r["flow_id"], {"next_step_id": "kilder"})
     r = await flyt.async_configure(r["flow_id"], dict(STEG_KILDER))  # feltet tømt
     assert entry.data["ent_kostnadsprognose"] == ""  # tomt betyr «av», ikke «behold»
+
+
+async def test_valgflyt_kilder_lagrer_laderens_effektsensor_og_tomt_felt_fjerner_den(hass, smtp):
+    entry = await _entry(hass)
+    flyt = hass.config_entries.options
+
+    r = await flyt.async_init(entry.entry_id)
+    r = await flyt.async_configure(r["flow_id"], {"next_step_id": "kilder"})
+    r = await flyt.async_configure(
+        r["flow_id"], {**STEG_KILDER, "ent_lader_effekt": "sensor.test_lader_effekt"}
+    )
+    assert entry.data["ent_lader_effekt"] == "sensor.test_lader_effekt"
+
+    r = await flyt.async_init(entry.entry_id)
+    r = await flyt.async_configure(r["flow_id"], {"next_step_id": "kilder"})
+    r = await flyt.async_configure(r["flow_id"], dict(STEG_KILDER))  # feltet tømt
+    assert entry.data["ent_lader_effekt"] == ""  # tomt betyr «ingen», ikke «behold»
+
+
+def test_laderens_effektsensor_er_valgfri_uten_forslag_og_huskes():
+    from custom_components.stromregnskap_leietaker.flow_skjema import schema_kilder
+
+    assert _foreslaatt(schema_kilder({}), "ent_lader_effekt") is None
+    nokkel = next(k for k in schema_kilder({}).schema if str(k) == "ent_lader_effekt")
+    assert not isinstance(nokkel, vol.Required)
+    valgt = {"ent_lader_effekt": "sensor.test_lader_effekt"}
+    assert _foreslaatt(schema_kilder(valgt), "ent_lader_effekt") == "sensor.test_lader_effekt"
 
 
 def _foreslaatt(skjema, nokkel):

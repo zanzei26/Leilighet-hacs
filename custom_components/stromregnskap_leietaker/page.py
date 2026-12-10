@@ -13,31 +13,19 @@ from typing import Any
 from .calc import (
     STATUS_BETALT,
     STATUS_VENTER,
-    avrund,
     har_lader,
     leilighet_belop,
     utestaaende,
 )
 from .filnavn import REGNSKAPSNAVN, fakturanavn
+from .graf_svg import dager_svg, effekt_svg, maaned_svg
+from .grafer import DagsSerie, EffektPunkt
+from .tallformat import fmt_effekt, fmt_kwh, fmt_tall
 
 MAANEDER = (
     "januar", "februar", "mars", "april", "mai", "juni",
     "juli", "august", "september", "oktober", "november", "desember",
 )  # fmt: skip
-
-NBSP = " "
-
-
-def fmt_tall(verdi: float | int, desimaler: int = 2) -> str:
-    """Norsk tallformat: mellomrom som tusenskille, komma som desimal."""
-    v = avrund(verdi, desimaler)
-    tekst = f"{abs(v):,.{desimaler}f}".replace(",", NBSP).replace(".", ",")
-    return f"-{tekst}" if v < 0 else tekst
-
-
-def fmt_kwh(verdi: float | int) -> str:
-    """kWh med én desimal (halvt opp). Tilstrekkelig, og lett å kontrollere for hånd."""
-    return fmt_tall(verdi, 1)
 
 
 def fmt_dato(iso: str) -> str:
@@ -89,10 +77,11 @@ def _tidspunkt(dt: datetime) -> str:
 
 CSS = """
 :root { color-scheme: light dark; --bg:#f6f7f9; --kort:#fff; --tekst:#1b1f24; --dempet:#5c6670;
-  --linje:#e1e5ea; --ok:#1a7f45; --ok-bg:#e3f4ea; --advarsel:#a4560b; --advarsel-bg:#fdf0e1; }
+  --linje:#e1e5ea; --ok:#1a7f45; --ok-bg:#e3f4ea; --advarsel:#a4560b; --advarsel-bg:#fdf0e1;
+  --graf:#2563eb; }
 @media (prefers-color-scheme: dark) {
   :root { --bg:#14171a; --kort:#1e2227; --tekst:#e8ebee; --dempet:#9aa4ae; --linje:#2e343b;
-    --ok:#5fd18b; --ok-bg:#16301f; --advarsel:#f0a45a; --advarsel-bg:#3a2a14; } }
+    --ok:#5fd18b; --ok-bg:#16301f; --advarsel:#f0a45a; --advarsel-bg:#3a2a14; --graf:#6ea8fe; } }
 * { box-sizing: border-box; }
 body { margin:0; background:var(--bg); color:var(--tekst);
   font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
@@ -127,6 +116,14 @@ summary { cursor:pointer; font-weight:600; }
 @media (max-width: 360px) { main { padding:10px; } .kort { padding:12px; }
   table { font-size:.8rem; } th, td { padding:6px 2px; } .knapp { padding:3px 7px; } }
 .knapp.stor { padding:8px 14px; font-size:.95rem; }
+.graf { display:block; width:100%; max-width:520px; height:auto; margin:8px 0; }
+.graf text { fill:var(--dempet); font-size:12px; font-family:inherit; }
+.graf .rutenett { stroke:var(--linje); stroke-width:1; }
+.graf .linje { fill:none; stroke:var(--graf); stroke-width:2; stroke-linejoin:round;
+  stroke-linecap:round; }
+.graf .flate { fill:var(--graf); fill-opacity:.15; stroke:none; }
+.graf .punkt, .graf .stolpe { fill:var(--graf); }
+.graf .stolpe.idag { fill-opacity:.35; stroke:var(--graf); stroke-width:1.5; stroke-dasharray:3 2; }
 """
 
 
@@ -183,6 +180,167 @@ def _hittil(ctx: dict[str, Any]) -> str:
   {estimat}
   <p class="liten">Oppdatert {_tidspunkt(ctx["oppdatert"])}</p>
 </section>"""
+
+
+def _klokkeslett(tid: datetime, naa: datetime) -> str:
+    """«kl. 14:32», med dato foran hvis målingen ikke er fra i dag."""
+    lokal = tid.astimezone(naa.tzinfo)
+    klokke = f"kl. {lokal:%H:%M}"
+    return klokke if lokal.date() == naa.date() else f"{lokal:%d.%m.%Y} {klokke}"
+
+
+def _brukes_na(ctx: dict[str, Any]) -> str:
+    """Effekten akkurat nå: leiligheten pluss elbil-laderen. Vises bare når nøkkelen finnes."""
+    if "bruk_na" not in ctx:
+        return ""
+    b = ctx["bruk_na"]
+    if b is None:
+        return """
+<section class="kort">
+  <h2>Brukes nå</h2>
+  <p>Ingen måling akkurat nå</p>
+</section>"""
+    merknader = []
+    if b.get("lader_watt") is not None and round(b["lader_watt"]) > 0:
+        merknader.append(
+            f'<p class="liten">Herav elbil-lader: <strong>{fmt_effekt(b["lader_watt"])}</strong></p>'
+        )
+    if b.get("uten_lader"):
+        merknader.append(
+            '<p class="liten">Elbil-laderen gir ingen måling akkurat nå, '
+            "så tallet kan være for lavt.</p>"
+        )
+    if b.get("uten_maaler"):
+        merknader.append(
+            '<p class="liten">Leilighetens måler gir ingen måling akkurat nå. '
+            "Tallet viser bare elbil-laderen.</p>"
+        )
+    malt = _klokkeslett(b["tid"], ctx["oppdatert"])
+    ekstra = "".join(f"\n  {m}" for m in merknader)
+    return f"""
+<section class="kort">
+  <h2>Brukes nå</h2>
+  <div class="stor">{fmt_effekt(b["watt"])}</div>
+  <p class="liten">Målt {malt}. Siden oppdaterer seg selv hvert minutt.</p>{ekstra}
+</section>"""
+
+
+IKKE_TILGJENGELIG = "Grafen er ikke tilgjengelig akkurat nå."
+
+
+def _mangler(antall: int, entall: str, flertall: str) -> str:
+    if antall == 0:
+        return ""
+    return f"{antall} {entall if antall == 1 else flertall} mangler måledata."
+
+
+def _graf_kort(
+    overskrift: str,
+    svg: str | None,
+    sammendrag_tekst: str,
+    tom_tekst: str,
+    har_lader: bool,
+    forklaring: str = "",
+) -> str:
+    """Et kort med overskrift, tegning og tekstsammendrag. Uten tegning står tom_tekst i stedet."""
+    if svg is None:
+        innhold = f"<p>{tom_tekst}</p>"
+    else:
+        lader = '\n  <p class="liten">Elbil-laderen er ikke med i grafen.</p>' if har_lader else ""
+        innhold = f'{svg}\n  <p class="liten">{_e(sammendrag_tekst)}</p>{lader}'
+    ekstra = f'\n  <p class="liten">{forklaring}</p>' if forklaring else ""
+    return f"""
+<section class="kort">
+  <h2>{overskrift}</h2>{ekstra}
+  {innhold}
+</section>"""
+
+
+def _effekt_tekst(punkter: list[EffektPunkt]) -> str:
+    gyldige = [p for p in punkter if p.kw is not None]
+    if not gyldige:
+        return ""
+    topp = max(gyldige, key=lambda p: p.kw)
+    snitt = sum(p.kw for p in gyldige) / len(gyldige)
+    tekst = (
+        f"Høyest {fmt_tall(topp.kw, 2)} kW kl. {topp.start:%H:%M}. "
+        f"Gjennomsnitt {fmt_tall(snitt, 2)} kW."
+    )
+    mangler = _mangler(len(punkter) - len(gyldige), "time", "timer")
+    return f"{tekst} {mangler}".strip()
+
+
+def _graf_effekt(ctx: dict[str, Any]) -> str:
+    g = ctx.get("grafer")
+    if not g:
+        return ""
+    punkter = g.get("effekt")
+    tekst = _effekt_tekst(punkter) if punkter is not None else ""
+    svg = (
+        effekt_svg(punkter, "Effekt siste 24 timer, kW", tekst)
+        if punkter is not None and tekst
+        else None
+    )
+    tom = IKKE_TILGJENGELIG if punkter is None else "Ingen måledata for de siste 24 timene."
+    return _graf_kort(
+        "Effekt siste 24 timer",
+        svg,
+        tekst,
+        tom,
+        bool(g.get("har_lader")),
+        forklaring="Gjennomsnitt per hele time.",
+    )
+
+
+def _dager_tekst(serie: DagsSerie) -> str:
+    maaned = MAANEDER[serie.maaned.month - 1]
+    i_dag = serie.dager[serie.i_dag - 1] if len(serie.dager) >= serie.i_dag else None
+    ferdige = [d for d in serie.dager[: serie.i_dag - 1] if d.kwh is not None]
+    deler = []
+    if i_dag is not None and i_dag.kwh is not None:
+        deler.append(f"I dag hittil: {fmt_kwh(i_dag.kwh)} kWh.")
+    if ferdige:
+        topp = max(ferdige, key=lambda d: d.kwh)
+        snitt = sum(d.kwh for d in ferdige) / len(ferdige)
+        deler.append(f"Største dag: {fmt_kwh(topp.kwh)} kWh ({topp.dag.day}. {maaned}).")
+        deler.append(f"Gjennomsnitt: {fmt_kwh(snitt)} kWh per dag.")
+    deler.append(_mangler(sum(1 for d in serie.dager if d.kwh is None), "dag", "dager"))
+    return " ".join(d for d in deler if d)
+
+
+def _graf_dager(ctx: dict[str, Any]) -> str:
+    g = ctx.get("grafer")
+    if not g:
+        return ""
+    serie = g.get("dager")
+    maaned = MAANEDER[ctx["oppdatert"].month - 1]
+    tekst = _dager_tekst(serie) if serie is not None else ""
+    svg = dager_svg(serie, f"Forbruk per dag i {maaned}, kWh", tekst) if serie else None
+    tom = IKKE_TILGJENGELIG if serie is None else "Ingen måledata for denne måneden."
+    return _graf_kort(f"Forbruk per dag i {maaned}", svg, tekst, tom, bool(g.get("har_lader")))
+
+
+def _maaned_tekst(serie: DagsSerie) -> str:
+    maaned = MAANEDER[serie.maaned.month - 1]
+    i_dag = serie.dager[serie.i_dag - 1] if len(serie.dager) >= serie.i_dag else None
+    deler = []
+    if i_dag is not None and i_dag.akk is not None:
+        deler.append(f"Hittil i {maaned}: {fmt_kwh(i_dag.akk)} kWh.")
+    deler.append("Kurven viser summen fra den 1. til nå. Resten av måneden er ikke anslått.")
+    deler.append(_mangler(sum(1 for d in serie.dager if d.akk is None), "dag", "dager"))
+    return " ".join(d for d in deler if d)
+
+
+def _graf_maaned(ctx: dict[str, Any]) -> str:
+    g = ctx.get("grafer")
+    if not g:
+        return ""
+    serie = g.get("dager")
+    maaned = MAANEDER[ctx["oppdatert"].month - 1]
+    tekst = _maaned_tekst(serie) if serie is not None else ""
+    svg = maaned_svg(serie, f"Samlet forbruk i {maaned}, kWh", tekst) if serie else None
+    tom = IKKE_TILGJENGELIG if serie is None else "Ingen måledata for denne måneden."
+    return _graf_kort(f"Samlet forbruk i {maaned}", svg, tekst, tom, bool(g.get("har_lader")))
 
 
 def _historikk(synlige: list[dict[str, Any]], ubetalt_sum: float, pdf_base: str | None) -> str:
@@ -337,8 +495,8 @@ Leieforhold fra {innflyttet}</p>
     <dt>Merking</dt><dd>{_e(merking)}</dd>
     <dt>Frist</dt><dd>Den {_e(ctx["forfallsdag"])}. hver måned</dd>
   </dl>
-</section>
-{_hittil(ctx)}
+</section>{_brukes_na(ctx)}{_graf_effekt(ctx)}
+{_hittil(ctx)}{_graf_dager(ctx)}{_graf_maaned(ctx)}
 {_historikk(synlige, ubetalt, ctx.get("pdf_base"))}
 {_utregning(siste)}
 {_kontakt(ul)}<p class="liten">Generert av Home Assistant {_tidspunkt(ctx["oppdatert"])}</p>

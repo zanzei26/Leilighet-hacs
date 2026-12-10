@@ -48,7 +48,7 @@ class LeietakerSideView(HomeAssistantView):
         koordinator = reg.get("koordinatorer", {}).get(self.slug)
         if koordinator is not None:
             try:
-                html = koordinator.bygg_side_html(dt_util.now())
+                html = await koordinator.async_bygg_side_html(dt_util.now())
             except Exception:  # noqa: BLE001 - leietaker skal få siste lagrede side hvis byggingen feiler
                 _LOGGER.exception("Kunne ikke bygge leietakersiden, bruker lagret fil")
             else:
