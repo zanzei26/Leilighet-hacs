@@ -325,6 +325,15 @@ class StromregnskapCoordinator(
 
     def _side_ctx(self, naa: datetime, data: dict[str, Any]) -> dict[str, Any]:
         hittil = None
+        if data["snitt_hittil"] is None:
+            # Sperret måned: vis en foreløpig pris, merket. Kopien finnes bare på siden.
+            pris = self.kilder.forelopig_snitt(f"{naa.year}-{naa.month:02d}")
+            if pris is not None:
+                data = {**data, "snitt_hittil": pris, "forelopig": True}
+                if data["kwh_hittil"] is not None:
+                    data["kostnad_hittil"] = beregn_belop(data["kwh_hittil"], pris)
+                if data["lader_kwh_hittil"] is not None:
+                    data["lader_kostnad_hittil"] = beregn_belop(data["lader_kwh_hittil"], pris)
         if data["kwh_hittil"] is not None or data["snitt_hittil"] is not None:
             hittil = {
                 "kwh": data["kwh_hittil"],
@@ -332,6 +341,7 @@ class StromregnskapCoordinator(
                 "kr": data["kostnad_hittil"],
                 "lader_kwh": data["lader_kwh_hittil"],
                 "lader_kr": data["lader_kostnad_hittil"],
+                "forelopig": bool(data.get("forelopig")),
             }
         estimat = None
         if data["estimat_kwh"] is not None:

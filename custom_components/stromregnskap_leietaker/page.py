@@ -157,6 +157,14 @@ def _hittil(ctx: dict[str, Any]) -> str:
             f'<p class="liten">Herav elbil-lader: <strong>{fmt_kwh(h["lader_kwh"])} kWh'
             f"{lader_kr}</strong></p>"
         )
+    merke = ""
+    forelopig = ""
+    if h and h.get("forelopig"):
+        merke = ' <span class="merke ubetalt">Foreløpig pris</span>'
+        forelopig = (
+            '<p class="liten">Prisen er foreløpig. Den er regnet ut med gjeldende satser mens '
+            "tallene fra strømleverandøren kontrolleres. Oppgjøret lages først når de stemmer.</p>"
+        )
     est = ctx.get("estimat")
     if est:
         estimat = (
@@ -168,13 +176,13 @@ def _hittil(ctx: dict[str, Any]) -> str:
         estimat = ""
     return f"""
 <section class="kort">
-  <h2>Denne måneden – hittil</h2>
+  <h2>Denne måneden – hittil{merke}</h2>
   <div class="tre">
     <div><div class="tall">{kwh}</div><div class="tekst">Forbruk</div></div>
     <div><div class="tall">{snitt}</div><div class="tekst">Snittpris hittil</div></div>
     <div><div class="tall">{kr}</div><div class="tekst">Kostnad hittil</div></div>
   </div>
-  {lader}
+  {lader}{forelopig}
   <p class="liten">Snittpris og kostnad er høyere tidlig i måneden fordi de faste leddene
   fordeles på få kWh. Utover måneden synker snittprisen.</p>
   {estimat}

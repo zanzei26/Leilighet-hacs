@@ -23,6 +23,7 @@ from .const import (
     CONF_ENT_REGNSKAP,
     CONF_ENT_UTILITY,
     DEFAULT_ENT_KOSTNADSPROGNOSE,
+    ENT_FORELOPIG_SNITT,
 )
 
 
@@ -93,6 +94,18 @@ class Kilder:
     def prognose_endring(self) -> float | None:
         stat = self._hass.states.get(self._cfg()[CONF_ENT_PROGNOSE])
         return None if stat is None else til_float(stat.attributes.get("endring_prosent"))
+
+    def forelopig_snitt(self, mnd: str) -> float | None:
+        """Foreløpig snittpris for inneværende måned, bare mens regnskapssensoren har sperret den.
+
+        Brukes bare til visning på leietakersiden. Oppgjør, øyeblikksbilder og sensorene leser
+        ikke dette tallet.
+        """
+        denne = self.regnskap_attr().get("denne_maneden")
+        if not sperre(denne) or denne.get("mnd") != mnd:
+            return None
+        pris = self.float_tilstand(ENT_FORELOPIG_SNITT)
+        return pris if pris is not None and pris > 0 else None
 
     def kostnadsprognose_entitet(self) -> str | None:
         """Entiteten med husets kostnadsprognose. Ikke satt i oppsettet gir standardsensoren, og
