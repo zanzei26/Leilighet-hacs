@@ -55,6 +55,9 @@ DEFAULT_MAALER_START_STAND = 0.0
 DEFAULT_ENT_EFFEKT = "sensor.minusmaler_leilighet_effekt"
 DEFAULT_ENT_PROGNOSE = "sensor.mal_forbruk_prognose"
 DEFAULT_ENT_KOSTNADSPROGNOSE = "sensor.jarvis_stromkostnad_prognose"
+# Foreløpig snittpris for en måned regnskapssensoren har sperret. Bare visning på leietakersiden,
+# aldri grunnlag for et oppgjør. Finnes ikke sensoren, vises ingen foreløpig pris.
+ENT_FORELOPIG_SNITT = "sensor.strom_forelopig_snittpris_denne_maneden"
 DEFAULT_VARSEL_TJENESTE = "notify.notify"
 
 DEFAULT_SMTP_HOST = "smtp.gmail.com"

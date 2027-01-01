@@ -1,5 +1,8 @@
 # Endringslogg
 
+## Ikke utgitt
+- Er inneværende måned sperret i regnskapssensoren, kan leietakersiden vise en foreløpig snittpris og kostnad hittil, merket «Foreløpig pris» og med en kort forklaring. Prisen leses fra `sensor.strom_forelopig_snittpris_denne_maneden`. Finnes ikke sensoren, eller har den ikke et gyldig tall, viser siden strek som før. Bare visning: sensorene, øyeblikksbildene, oppgjør, e-post, PDF og sperre leser ikke den foreløpige prisen.
+
 ## 0.4.9
 - Leietakersiden har fått «Brukes nå» og tre grafer, på samme side og med samme lenke som før. Alt er tegnet som innebygde SVG-figurer, uten JavaScript og uten eksterne ressurser, og følger lys og mørk modus.
 - **Brukes nå** står rett under «Betaling» og over «Denne måneden – hittil»: leilighetens effekt akkurat nå (sensoren «Effekt», W eller kW, enheten leses fra sensoren), med klokkeslettet for målingen. Er elbil-laderen på og har en effektsensor, legges den til, og «Herav elbil-lader» vises når den bruker strøm. Mangler en måling, står det «Ingen måling akkurat nå» (eller en kort forklaring på at tallet er ufullstendig). Tallet leses fra sensorene hver gang siden lastes, og siden laster seg selv på nytt hvert minutt.
